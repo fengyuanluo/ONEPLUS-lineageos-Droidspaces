@@ -1,0 +1,52 @@
+From: ONEPLUS-lineageos-Droidspaces <maintainers@local>
+Subject: [PATCH] ipc: export put_ipc_ns and init_ipc_ns for GKI modules
+
+Export put_ipc_ns and init_ipc_ns (GPL) when CONFIG_IPC_NS / CONFIG_SYSVIPC
+are enabled so out-of-tree modules and container tooling can reference them
+safely.
+
+---
+ ipc/msgutil.c   | 2 ++
+ ipc/namespace.c | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/ipc/msgutil.c b/ipc/msgutil.c
+index 1111111..2222222 100644
+--- a/ipc/msgutil.c
++++ b/ipc/msgutil.c
+@@ -7,6 +7,7 @@
+ #include <linux/spinlock.h>
+ #include <linux/init.h>
+ #include <linux/security.h>
++#include <linux/export.h>
+ #include <linux/slab.h>
+ #include <linux/ipc.h>
+ #include <linux/msg.h>
+@@ -33,6 +34,7 @@ struct ipc_namespace init_ipc_ns = {
+ 	.ns.ops = &ipcns_operations,
+ #endif
+ };
++EXPORT_SYMBOL_GPL(init_ipc_ns);
+ 
+ struct msg_msgseg {
+ 	struct msg_msgseg *next;
+diff --git a/ipc/namespace.c b/ipc/namespace.c
+index 1111111..2222222 100644
+--- a/ipc/namespace.c
++++ b/ipc/namespace.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <linux/ipc.h>
++#include <linux/export.h>
+ #include <linux/msg.h>
+ #include <linux/ipc_namespace.h>
+ #include <linux/rcupdate.h>
+@@ -172,6 +173,7 @@ void put_ipc_ns(struct ipc_namespace *ns)
+ 			schedule_work(&free_ipc_work);
+ 	}
+ }
++EXPORT_SYMBOL_GPL(put_ipc_ns);
+ 
+ static inline struct ipc_namespace *to_ipc_ns(struct ns_common *ns)
+ {

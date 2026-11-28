@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "device": {
+    "name": "OnePlus Ace 2V",
+    "model": "PHP110",
+    "codename": "vitamin",
+    "project_id": "22823",
+    "soc": "MT6983",
+    "gpu": "ARM Mali-G710 MC10",
+    "boot_header_version": 4,
+    "has_init_boot": false,
+    "kernel_image_name": "Image.gz"
+  },
+  "toolchain": {
+    "clang_version": "clang-r416183b",
+    "clang_archive_url": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz",
+    "llvm": "1",
+    "llvm_ias": "1",
+    "cross_compile": "aarch64-linux-gnu-",
+    "cross_compile_compat": "arm-linux-gnueabi-"
+  },
+  "targets": {
+    "los-22.2": {
+      "description": "LineageOS 22.2 (Android 15 QPR2) — MVP baseline (WuXing90 ace2v/lineage-22.2 & lineageos-on-vitamin)",
+      "status": "mvp",
+      "kernel_repo": "https://github.com/lineageos-on-vitamin/android_kernel_oneplus_mt6983.git",
+      "kernel_branch": "lineage-22.2",
+      "kernel_sublevel": 209,
+      "kmi_branch": "android12-5.10",
+      "kmi_generation": 9,
+      "localversion": "-android12-9-o-gb0bb096ffb03",
+      "defconfig_chain": [
+        "arch/arm64/configs/gki_defconfig",
+        "arch/arm64/configs/mgk_64_k510_defconfig",
+        "kernel/configs/oplus6983.config"
+      ],
+      "patch_dirs": [
+        "patches/common"
+      ],
+      "kcflags": "-D__ANDROID_COMMON_KERNEL__"
+    },
+    "cos-15-5.10.226": {
+      "description": "OnePlusOSS Android 15 (5.10.226) — Phase 3 expansion for 5.10.226-based A15/A16 ROMs",
+      "status": "planned",
+      "kernel_repo": "https://github.com/OnePlusOSS/android_kernel_5.10_oneplus_mt6983.git",
+      "kernel_branch": "oneplus/mt6983_v_15.0.0_ace_2v",
+      "kernel_sublevel": 226,
+      "kmi_branch": "android12-5.10",
+      "kmi_generation": 9,
+      "localversion": "-android12-9-o-ace2v-ds",
+      "defconfig_chain": [
+        "arch/arm64/configs/gki_defconfig",
+        "arch/arm64/configs/mgk_64_k510_defconfig",
+        "kernel/configs/oplus6983.config"
+      ],
+      "patch_dirs": [
+        "patches/common"
+      ],
+      "kcflags": "-D__ANDROID_COMMON_KERNEL__"
+    },
+    "cos-16-5.10.236": {
+      "description": "OnePlusOSS Android 16 (5.10.236) — Phase 3 expansion for 5.10.236-based A16/A17 ROMs",
+      "status": "planned",
+      "kernel_repo": "https://github.com/OnePlusOSS/android_kernel_5.10_oneplus_mt6983.git",
+      "kernel_branch": "oneplus/mt6983_b_16.0.0_ace_2v",
+      "kernel_sublevel": 236,
+      "kmi_branch": "android12-5.10",
+      "kmi_generation": 9,
+      "localversion": "-android12-9-o-ace2v-ds",
+      "defconfig_chain": [
+        "arch/arm64/configs/gki_defconfig",
+        "arch/arm64/configs/mgk_64_k510_defconfig",
+        "kernel/configs/oplus6983.config"
+      ],
+      "patch_dirs": [
+        "patches/common",
+        "patches/5.10.236-plus"
+      ],
+      "kcflags": "-D__ANDROID_COMMON_KERNEL__"
+    }
+  }
+}

@@ -1,0 +1,164 @@
+name: Build OnePlus Ace 2V LineageOS Droidspaces Kernel
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target kernel baseline (from configs/targets.json)"
+        required: true
+        default: "los-22.2"
+        type: choice
+        options:
+          - los-22.2
+          - cos-15-5.10.226
+          - cos-16-5.10.236
+      enable_userns_guard:
+        description: "Apply optional non-root USER_NS hardening patch (blocks non-root bwrap/Flatpak inside containers)"
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: "Optional GitHub Release tag (e.g. v1.0.0); leave blank to upload workflow artifacts only"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  lint-and-patch-check:
+    name: Lint Scripts & Dry-Run Patches
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell & Python syntax and targets.json
+        run: |
+          bash -n scripts/build_kernel.sh scripts/package_ak3.sh scripts/device_verify.sh anykernel3/anykernel.sh
+          python3 -m py_compile scripts/verify_config.py
+          python3 -c "import json; d=json.load(open('configs/targets.json')); assert 'los-22.2' in d['targets']"
+
+      - name: Dry-run common patches against upstream lineage-22.2 kernel source
+        run: |
+          TARGET="${{ github.event.inputs.target || 'los-22.2' }}"
+          chmod +x scripts/build_kernel.sh
+          ./scripts/build_kernel.sh \
+            --target "${TARGET}" \
+            --variant clean \
+            --work-dir /tmp/patch-check \
+            --dry-run-patches
+
+  build:
+    name: Build (${{ matrix.variant }})
+    needs: lint-and-patch-check
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [clean, ksun]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space & install build dependencies
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex git libelf-dev libssl-dev \
+            python3 rsync zip xz-utils gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Cache Android Clang r416183b toolchain
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: work/clang-r416183b
+          key: clang-r416183b-android-12.1.0_r27
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ github.event.inputs.target || 'los-22.2' }}-${{ matrix.variant }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ github.event.inputs.target || 'los-22.2' }}-${{ matrix.variant }}-
+
+      - name: Build kernel Image.gz (kABI-verified)
+        run: |
+          TARGET="${{ github.event.inputs.target || 'los-22.2' }}"
+          EXTRA_ARGS=""
+          if [[ "${{ github.event.inputs.enable_userns_guard }}" == "true" ]]; then
+            EXTRA_ARGS="--enable-userns-guard"
+          fi
+          chmod +x scripts/build_kernel.sh scripts/package_ak3.sh
+          ./scripts/build_kernel.sh \
+            --target "${TARGET}" \
+            --variant "${{ matrix.variant }}" \
+            --work-dir "${GITHUB_WORKSPACE}/work" \
+            --out-dir "${GITHUB_WORKSPACE}/out/${TARGET}-${{ matrix.variant }}" \
+            ${EXTRA_ARGS}
+
+      - name: Package AnyKernel3 flashable ZIP
+        run: |
+          TARGET="${{ github.event.inputs.target || 'los-22.2' }}"
+          ./scripts/package_ak3.sh \
+            --image "${GITHUB_WORKSPACE}/out/${TARGET}-${{ matrix.variant }}/Image.gz" \
+            --target "${TARGET}" \
+            --variant "${{ matrix.variant }}" \
+            --dist-dir "${GITHUB_WORKSPACE}/dist/${{ matrix.variant }}"
+          cp "${GITHUB_WORKSPACE}/out/${TARGET}-${{ matrix.variant }}/config_diff.txt" \
+            "${GITHUB_WORKSPACE}/dist/${{ matrix.variant }}/config_diff_${TARGET}_${{ matrix.variant }}.txt"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ace2v-${{ github.event.inputs.target || 'los-22.2' }}-${{ matrix.variant }}
+          path: dist/${{ matrix.variant }}/*
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Consolidate SHA256SUMS.txt
+        run: |
+          cd release_assets
+          rm -f SHA256SUMS.txt
+          sha256sum *.zip *.txt > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: "OnePlus Ace 2V LineageOS Droidspaces Kernel (${{ github.event.inputs.release_tag || github.ref_name }})"
+          draft: false
+          prerelease: false
+          body: |
+            ## OnePlus Ace 2V (`PHP110` / `vitamin`, MT6983) — LineageOS Droidspaces Kernel
+
+            ### Variants Included
+            - **`clean`**: Pure Droidspaces-enabled GKI 5.10 kernel (no built-in Root; for Magisk / APatch users).
+            - **`ksun`**: Droidspaces + clean **KernelSU-Next** (no SuSFS by default for maximum Droidspaces stability).
+
+            ### Safety Reminders
+            - Targets **ONLY** `boot` (`Image.gz`, Header v4). Ace 2V has **NO `init_boot` partition**, and Recovery resides in `vendor_boot`.
+            - **NEVER** flash custom `dtbo.img`, `preloader`, or `lk` on MT6983.
+            - GPU acceleration on Mali-G710 MC10 uses **VirGL** (default) or **Mesa PanVK + Zink + `mali_nsfix.ko`** (Turnip is Adreno-only and unsupported).
+          files: release_assets/*

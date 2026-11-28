@@ -1,0 +1,9 @@
+# =============================================================================
+# KernelSU-Next (Clean, NO SuSFS) Kconfig Fragment
+# Used only when VARIANT=ksun
+# =============================================================================
+CONFIG_KSU=y
+CONFIG_KPROBES=y
+CONFIG_HAVE_KPROBES=y
+CONFIG_KPROBE_EVENTS=y
+CONFIG_OVERLAY_FS=y
