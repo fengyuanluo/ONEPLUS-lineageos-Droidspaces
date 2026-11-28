@@ -9,7 +9,7 @@ OnePlus Ace 2V (`PHP110`, ProjectID `22823`, MT6983) 虽出厂搭载 Android 13�
 | `boot_a` / `boot_b` | 64 MB | **GKI 内核 (`Image.gz`) + Generic Ramdisk + `mt6983.dtb`** | ✅ **仅替换其中的 `Image.gz`** |
 | `vendor_boot_a` / `vendor_boot_b` | 64 MB | Vendor Ramdisk + 早期 `.ko` + **LineageOS Recovery** | ❌ 绝不触碰（Recovery 安全） |
 | `dtbo_a` / `dtbo_b` | 8 MB | OEM 证书签名 DTBO (`0x58881688`) | ❌ **严禁触碰（改即硬砖）** |
-| `vendor_dlkm` | 动态 | 198+ 联发科/一加闭源驱动 `.ko` | ❌ 绝不触碰（靠 kABI 补丁 100% 兼容） |
+| `vendor_dlkm` | 动态 | 416 个联发科/一加原厂闭源驱动 `.ko`（真机运行加载 403 个） | ❌ 绝不触碰（CI 全量校验 0/416 CRC 冲突） |
 | `init_boot` | **不存在** | — | ❌ **物理无此分区** |
 
 > [!CAUTION]
@@ -23,8 +23,8 @@ OnePlus Ace 2V (`PHP110`, ProjectID `22823`, MT6983) 虽出厂搭载 Android 13�
 ## 2. 前置条件与首次刷入步骤
 
 ### 2.1 前置要求
-1. 手机已解锁 Bootloader，并刷入面向 Ace 2V 适配的 **LineageOS 22.2**（推荐 `WuXing90` `ace2v/lineage-22.2`，基于国行 ColorOS 15 `PHP110_15.0.0.901` 底包）。
-2. 从本仓库 GitHub Releases 下载与你 Root 方案匹配的 AnyKernel3 ZIP：
+1. 手机已解锁 Bootloader，并刷入面向 Ace 2V 适配的 **Android 15 LineageOS 22.2 系 ROM**（推荐 `WuXing90` `ace2v/lineage-22.2` 生态，如 LineageOS 22.2 / RisingOS Revived 7.1 / PixelOS 15，原厂内核为 `5.10.209-android12-9-o-gb0bb096ffb03`，基于国行 ColorOS 15 `PHP110_15.0.0.901` 底包）。
+2. 从本仓库 GitHub Releases 下载与你 Root 方案匹配的 AnyKernel3 ZIP（内置纯 64 位 ARM64 `magiskboot` 与 `busybox`，原生兼容 Android 15 纯 64 位 Recovery）：
    - **选 `ksun` 变体**：无需预先安装 Magisk（如已装 Magisk 建议先卸载或直接覆盖 `boot`）。
    - **选 `clean` 变体**：适合 Magisk / APatch 用户。
 3. **强制备份原厂 `boot.img`**：刷入前保留当前可用 ROM 的 `boot.img`，万一异常可随时进入 Fastboot 执行 `fastboot flash boot stock_boot.img` 瞬间恢复。

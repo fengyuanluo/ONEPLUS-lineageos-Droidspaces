@@ -16,7 +16,8 @@ fi
 adb get-state >/dev/null 2>&1 || { echo "ERROR: No ADB device connected." >&2; exit 1; }
 
 run_su() {
-  adb shell "su -c '$1'" 2>&1 || true
+  local escaped="${1//\'/\'\\\'\'}"
+  adb shell "su -c '${escaped}'" 2>&1 || true
 }
 
 echo "Collecting OnePlus Ace 2V LineageOS + Droidspaces validation telemetry..."
@@ -31,19 +32,31 @@ SELINUX="$(adb shell getenforce | tr -d '\r')"
 SLOT="$(adb shell getprop ro.boot.slot_suffix | tr -d '\r')"
 PHANTOM="$(adb shell device_config get activity_manager max_phantom_processes | tr -d '\r')"
 
-LSMOD_OUT="$(run_su "lsmod")"
-MOD_COUNT="$(printf '%s\n' "${LSMOD_OUT}" | tail -n +2 | grep -c . || echo 0)"
+LSMOD_OUT="$(run_su "lsmod" | tr -d '\r')"
+MOD_COUNT="$(printf '%s\n' "${LSMOD_OUT}" | tail -n +2 | grep -c . || true)"
 KEY_MODS="$(printf '%s\n' "${LSMOD_OUT}" | grep -E 'mali_kbase|wlan_drv_gen4m|bt_drv|conninfra|oplus_chg|tfa98xx' || echo '(none matched)')"
 
-CRC_ERRORS="$(run_su "dmesg | grep -iE 'disagrees about version|Unknown symbol|CRC mismatch|CFI failure|tfa98xx.*failed' | head -n 40")"
-if [[ -z "${CRC_ERRORS}" ]]; then
-  CRC_STATUS="PASS (0 CRC/symbol/CFI errors)"
+DMESG_OUT="$(run_su "dmesg" | tr -d '\r')"
+DMESG_LINES="$(printf '%s\n' "${DMESG_OUT}" | grep -c . || true)"
+if [[ "${DMESG_LINES}" -lt 10 ]]; then
+  CRC_ERRORS="ERROR: failed to read dmesg via su (lines=${DMESG_LINES}): $(printf '%s\n' "${DMESG_OUT}" | head -n 3)"
+  CRC_STATUS="FAIL (unable to read dmesg)"
 else
-  CRC_STATUS="FAIL (errors detected!)"
+  CRC_ERRORS="$(printf '%s\n' "${DMESG_OUT}" | grep -iE 'disagrees about version|Unknown symbol|CRC mismatch|CFI failure|tfa98xx.*failed' | head -n 40 || true)"
+  if [[ -z "${CRC_ERRORS}" ]]; then
+    CRC_STATUS="PASS (0 CRC/symbol/CFI errors)"
+  else
+    CRC_STATUS="FAIL (errors detected!)"
+  fi
 fi
 
-AUDIT_LIMIT="$(run_su "cat /proc/sys/kernel/audit_backlog_limit 2>/dev/null || echo unknown" | tr -d '\r')"
-DS_CHECK="$(run_su "/data/local/Droidspaces/bin/droidspaces check || droidspaces check")"
+CMDLINE="$(adb shell cat /proc/cmdline 2>/dev/null | tr -d '\r' || true)"
+AUDIT_LIMIT="$(printf '%s\n' "${CMDLINE}" | grep -oE 'audit_backlog_limit=[0-9]+' | head -n 1 || true)"
+if [[ -z "${AUDIT_LIMIT}" ]]; then
+  AUDIT_LIMIT="$(run_su "cat /proc/sys/kernel/audit_backlog_limit 2>/dev/null" | tr -d '\r')"
+fi
+AUDIT_LIMIT="${AUDIT_LIMIT:-default (kernel cmdline unset)}"
+DS_CHECK="$(run_su "if [ -x /data/local/Droidspaces/bin/droidspaces ]; then /data/local/Droidspaces/bin/droidspaces check; else droidspaces check; fi" | tr -d '\r')"
 
 cat > "${OUT_FILE}" << EOF
 # OnePlus Ace 2V (LineageOS) Droidspaces Real-Device Validation Report
