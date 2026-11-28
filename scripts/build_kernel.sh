@@ -16,6 +16,7 @@ WORK_DIR="${REPO_ROOT}/work"
 OUT_DIR=""
 TOOLCHAIN_DIR=""
 KERNEL_DIR=""
+MODULES_DIR=""
 ENABLE_USERNS_GUARD=0
 DRY_RUN_PATCHES=0
 SKIP_BUILD=0
@@ -30,6 +31,7 @@ Options:
   --variant <clean|ksun>   Build variant (default: clean)
   --work-dir <path>        Working directory for clones/toolchain (default: ./work)
   --kernel-dir <path>      Use existing kernel source directory (skip git clone)
+  --modules-dir <path>     Use existing companion modules repo (provides ../vendor/)
   --toolchain-dir <path>   Use existing clang-r416183b directory (skip download)
   --out-dir <path>         Output directory for Image.gz & artifacts
   --enable-userns-guard    Apply optional patches/optional/001-guard-user-ns-for-non-root.patch
@@ -46,6 +48,7 @@ while [[ $# -gt 0 ]]; do
     --variant) VARIANT="$2"; shift 2 ;;
     --work-dir) WORK_DIR="$2"; shift 2 ;;
     --kernel-dir) KERNEL_DIR="$2"; shift 2 ;;
+    --modules-dir) MODULES_DIR="$2"; shift 2 ;;
     --toolchain-dir) TOOLCHAIN_DIR="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --enable-userns-guard) ENABLE_USERNS_GUARD=1; shift ;;
@@ -77,6 +80,8 @@ tc = cfg["toolchain"]
 
 print(f"KERNEL_REPO={shlex.quote(t['kernel_repo'])}")
 print(f"KERNEL_BRANCH={shlex.quote(t['kernel_branch'])}")
+print(f"MODULES_REPO={shlex.quote(t.get('modules_repo', ''))}")
+print(f"MODULES_BRANCH={shlex.quote(t.get('modules_branch', ''))}")
 print(f"LOCALVERSION_STR={shlex.quote(t['localversion'])}")
 print(f"KCFLAGS_EXTRA={shlex.quote(t.get('kcflags', ''))}")
 print(f"DEFCONFIG_CHAIN=({' '.join(shlex.quote(x) for x in t['defconfig_chain'])})")
@@ -89,7 +94,9 @@ PYEOF
 )"
 
 mkdir -p "${WORK_DIR}"
+WORK_DIR="$(cd "${WORK_DIR}" && pwd)"
 KERNEL_DIR="${KERNEL_DIR:-${WORK_DIR}/kernel-${TARGET}-${VARIANT}}"
+MODULES_DIR="${MODULES_DIR:-${WORK_DIR}/modules-${TARGET}}"
 TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-${WORK_DIR}/${CLANG_VERSION}}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/out/${TARGET}-${VARIANT}}"
 KBUILD_OUT="${KERNEL_DIR}/out"
@@ -103,12 +110,24 @@ echo "  LocalVer : ${LOCALVERSION_STR}"
 echo "  Out Dir  : ${OUT_DIR}"
 echo "================================================================="
 
-# 1. Fetch kernel source if not provided
+# 1. Fetch kernel source & companion modules repo (required for ../vendor/ symlinks)
 if [[ ! -d "${KERNEL_DIR}/.git" && ! -f "${KERNEL_DIR}/Makefile" ]]; then
   echo "[1/7] Cloning kernel source (${KERNEL_REPO} @ ${KERNEL_BRANCH})..."
   git clone --depth=1 --branch "${KERNEL_BRANCH}" "${KERNEL_REPO}" "${KERNEL_DIR}"
 else
   echo "[1/7] Using existing kernel source at ${KERNEL_DIR}"
+fi
+
+if [[ "${DRY_RUN_PATCHES}" -eq 0 && -n "${MODULES_REPO}" ]]; then
+  if [[ ! -d "${MODULES_DIR}/vendor" ]]; then
+    echo "[1b/7] Cloning companion modules repo (${MODULES_REPO} @ ${MODULES_BRANCH}) for ../vendor/ OPlus Kconfig/headers..."
+    git clone --depth=1 --branch "${MODULES_BRANCH}" "${MODULES_REPO}" "${MODULES_DIR}"
+  else
+    echo "[1b/7] Using existing companion modules repo at ${MODULES_DIR}"
+  fi
+  KERNEL_PARENT="$(cd "$(dirname "${KERNEL_DIR}")" && pwd)"
+  ln -sfn "${MODULES_DIR}/vendor" "${KERNEL_PARENT}/vendor"
+  echo "  -> Linked ${KERNEL_PARENT}/vendor -> ${MODULES_DIR}/vendor"
 fi
 
 # 2. Apply pinned patches
