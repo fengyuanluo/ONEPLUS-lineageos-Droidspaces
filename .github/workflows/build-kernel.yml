@@ -42,7 +42,7 @@ jobs:
       - name: Validate shell & Python syntax and targets.json
         run: |
           bash -n scripts/build_kernel.sh scripts/package_ak3.sh scripts/device_verify.sh anykernel3/anykernel.sh
-          python3 -m py_compile scripts/verify_config.py
+          python3 -m py_compile scripts/verify_config.py scripts/verify_kabi_crc.py
           python3 -c "import json; d=json.load(open('configs/targets.json')); assert 'los-22.2' in d['targets']"
 
       - name: Dry-run common patches against upstream lineage-22.2 kernel source
@@ -74,7 +74,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ccache curl flex git libelf-dev libssl-dev \
+            bc bison build-essential ccache curl file flex git libelf-dev libssl-dev \
             python3 rsync zip xz-utils gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
 
       - name: Cache Android Clang r416183b toolchain
@@ -117,6 +117,10 @@ jobs:
             --dist-dir "${GITHUB_WORKSPACE}/dist/${{ matrix.variant }}"
           cp "${GITHUB_WORKSPACE}/out/${TARGET}-${{ matrix.variant }}/config_diff.txt" \
             "${GITHUB_WORKSPACE}/dist/${{ matrix.variant }}/config_diff_${TARGET}_${{ matrix.variant }}.txt"
+          if [[ -f "${GITHUB_WORKSPACE}/out/${TARGET}-${{ matrix.variant }}/kabi_crc_report.txt" ]]; then
+            cp "${GITHUB_WORKSPACE}/out/${TARGET}-${{ matrix.variant }}/kabi_crc_report.txt" \
+              "${GITHUB_WORKSPACE}/dist/${{ matrix.variant }}/kabi_crc_report_${TARGET}_${{ matrix.variant }}.txt"
+          fi
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

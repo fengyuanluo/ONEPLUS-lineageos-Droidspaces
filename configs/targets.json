@@ -27,6 +27,8 @@
       "kernel_branch": "lineage-22.2",
       "modules_repo": "https://github.com/lineageos-on-vitamin/android_kernel_modules_oneplus_mt6983.git",
       "modules_branch": "lineage-22.2",
+      "stock_prebuilt_repo": "https://github.com/lineageos-on-vitamin/android_device_oneplus_vitamin-kernel.git",
+      "stock_prebuilt_branch": "lineage-22.2",
       "kernel_sublevel": 209,
       "kmi_branch": "android12-5.10",
       "kmi_generation": 9,

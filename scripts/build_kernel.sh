@@ -17,9 +17,11 @@ OUT_DIR=""
 TOOLCHAIN_DIR=""
 KERNEL_DIR=""
 MODULES_DIR=""
+STOCK_PREBUILT_DIR=""
 ENABLE_USERNS_GUARD=0
 DRY_RUN_PATCHES=0
 SKIP_BUILD=0
+SKIP_KABI_CRC=0
 JOBS="$(nproc 2>/dev/null || echo 4)"
 
 usage() {
@@ -32,11 +34,13 @@ Options:
   --work-dir <path>        Working directory for clones/toolchain (default: ./work)
   --kernel-dir <path>      Use existing kernel source directory (skip git clone)
   --modules-dir <path>     Use existing companion modules repo (provides ../vendor/)
+  --stock-prebuilt-dir <p> Use existing stock prebuilt repo (provides modules/*.ko for CRC gate)
   --toolchain-dir <path>   Use existing clang-r416183b directory (skip download)
   --out-dir <path>         Output directory for Image.gz & artifacts
   --enable-userns-guard    Apply optional patches/optional/001-guard-user-ns-for-non-root.patch
   --dry-run-patches        Only apply/verify patches and exit
   --skip-build             Configure & verify .config only, skip compilation
+  --skip-kabi-crc          Skip post-build binary CRC check against stock .ko modules
   -j, --jobs <N>           Parallel compile jobs (default: nproc)
   -h, --help               Show this help
 EOF
@@ -49,11 +53,13 @@ while [[ $# -gt 0 ]]; do
     --work-dir) WORK_DIR="$2"; shift 2 ;;
     --kernel-dir) KERNEL_DIR="$2"; shift 2 ;;
     --modules-dir) MODULES_DIR="$2"; shift 2 ;;
+    --stock-prebuilt-dir) STOCK_PREBUILT_DIR="$2"; shift 2 ;;
     --toolchain-dir) TOOLCHAIN_DIR="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --enable-userns-guard) ENABLE_USERNS_GUARD=1; shift ;;
     --dry-run-patches) DRY_RUN_PATCHES=1; shift ;;
     --skip-build) SKIP_BUILD=1; shift ;;
+    --skip-kabi-crc) SKIP_KABI_CRC=1; shift ;;
     -j|--jobs) JOBS="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "ERROR: Unknown option: $1" >&2; usage; exit 1 ;;
@@ -82,6 +88,8 @@ print(f"KERNEL_REPO={shlex.quote(t['kernel_repo'])}")
 print(f"KERNEL_BRANCH={shlex.quote(t['kernel_branch'])}")
 print(f"MODULES_REPO={shlex.quote(t.get('modules_repo', ''))}")
 print(f"MODULES_BRANCH={shlex.quote(t.get('modules_branch', ''))}")
+print(f"STOCK_PREBUILT_REPO={shlex.quote(t.get('stock_prebuilt_repo', ''))}")
+print(f"STOCK_PREBUILT_BRANCH={shlex.quote(t.get('stock_prebuilt_branch', ''))}")
 print(f"LOCALVERSION_STR={shlex.quote(t['localversion'])}")
 print(f"KCFLAGS_EXTRA={shlex.quote(t.get('kcflags', ''))}")
 print(f"DEFCONFIG_CHAIN=({' '.join(shlex.quote(x) for x in t['defconfig_chain'])})")
@@ -97,6 +105,7 @@ mkdir -p "${WORK_DIR}"
 WORK_DIR="$(cd "${WORK_DIR}" && pwd)"
 KERNEL_DIR="${KERNEL_DIR:-${WORK_DIR}/kernel-${TARGET}-${VARIANT}}"
 MODULES_DIR="${MODULES_DIR:-${WORK_DIR}/modules-${TARGET}}"
+STOCK_PREBUILT_DIR="${STOCK_PREBUILT_DIR:-${WORK_DIR}/stock-prebuilt-${TARGET}}"
 TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-${WORK_DIR}/${CLANG_VERSION}}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/out/${TARGET}-${VARIANT}}"
 KBUILD_OUT="${KERNEL_DIR}/out"
@@ -281,9 +290,33 @@ cp "${KBUILD_OUT}/arch/arm64/boot/Image.gz" "${OUT_DIR}/Image.gz"
 cp "${KBUILD_OUT}/.config" "${OUT_DIR}/kernel.config"
 diff -u "${STOCK_CFG}" "${KBUILD_OUT}/.config" > "${OUT_DIR}/config_diff.txt" || true
 
+if [[ -f "${KBUILD_OUT}/vmlinux.symvers" ]]; then
+  cp "${KBUILD_OUT}/vmlinux.symvers" "${OUT_DIR}/vmlinux.symvers"
+fi
+
+# 8. Post-build binary kABI CRC gate against ALL stock vendor_ramdisk/vendor_dlkm .ko modules
+if [[ "${SKIP_KABI_CRC}" -eq 0 && -n "${STOCK_PREBUILT_REPO}" ]]; then
+  echo "[8/8] Running binary kABI CRC verification against stock .ko modules..."
+  if [[ ! -f "${KBUILD_OUT}/vmlinux.symvers" ]]; then
+    echo "ERROR: ${KBUILD_OUT}/vmlinux.symvers missing; cannot verify kABI CRCs!" >&2
+    exit 1
+  fi
+  if [[ ! -d "${STOCK_PREBUILT_DIR}/modules" ]]; then
+    echo "  -> Cloning stock prebuilt modules (${STOCK_PREBUILT_REPO} @ ${STOCK_PREBUILT_BRANCH})..."
+    git clone --depth=1 --branch "${STOCK_PREBUILT_BRANCH}" "${STOCK_PREBUILT_REPO}" "${STOCK_PREBUILT_DIR}"
+  fi
+  python3 "${REPO_ROOT}/scripts/verify_kabi_crc.py" \
+    --symvers "${KBUILD_OUT}/vmlinux.symvers" \
+    --modules-dir "${STOCK_PREBUILT_DIR}/modules" \
+    --report "${OUT_DIR}/kabi_crc_report.txt"
+fi
+
 echo "================================================================="
 echo " Build SUCCESS!"
 echo "  Image.gz       : ${OUT_DIR}/Image.gz ($(du -h "${OUT_DIR}/Image.gz" | awk '{print $1}'))"
 echo "  Final .config  : ${OUT_DIR}/kernel.config"
 echo "  Config Diff    : ${OUT_DIR}/config_diff.txt"
+if [[ -f "${OUT_DIR}/kabi_crc_report.txt" ]]; then
+  echo "  kABI CRC Report: ${OUT_DIR}/kabi_crc_report.txt"
+fi
 echo "================================================================="

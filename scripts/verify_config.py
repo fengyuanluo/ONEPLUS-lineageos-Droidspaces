@@ -2,10 +2,14 @@
 """
 Pre-build Kconfig safety & kABI verification gate for OnePlus Ace 2V (MT6983).
 
-Validates a merged kernel .config BEFORE spending 15-25 minutes compiling:
-  1. Ensures all Droidspaces Must-have & recommended/Docker/NAT flags are =y.
-  2. Ensures GKI 5.10 kABI-breaking flags (CFS_BANDWIDTH, CGROUP_PIDS) are NOT enabled
-     unless --allow-experimental-cgroup-limits is explicitly passed.
+Validates a merged kernel .config BEFORE compiling:
+  1. Ensures all Droidspaces GKI 5.10 ABI-safe required & recommended flags are =y.
+  2. Explicitly FORBIDS GKI 5.10 kABI/boot-breaking options:
+     - CONFIG_BRIDGE_NETFILTER (shifts enum skb_ext_id in skbuff.h)
+     - CONFIG_NF_TABLES        (inserts netns_nftables in struct net)
+     - CONFIG_VLAN_8021Q       (inserts vlan_info in struct net_device)
+     - CONFIG_DEVTMPFS_MOUNT   (mounts /dev before Android first_stage_init)
+     - CONFIG_CFS_BANDWIDTH / CONFIG_CGROUP_PIDS (without Phase 3 MAIN/EXT flag)
   3. Ensures MT6983 CFI / ThinLTO / MODVERSIONS / symbol-retention invariants hold.
   4. Validates LOCALVERSION matches targets.json and variant Root constraints hold.
 """
@@ -32,9 +36,8 @@ MUST_BE_Y = [
     "CONFIG_IPC_NS",
     "CONFIG_PID_NS",
     "CONFIG_NET_NS",
-    # Must-have FS & Dev nodes
+    # Must-have FS & Dev nodes (GKI-safe: DEVTMPFS=y ONLY, never DEVTMPFS_MOUNT)
     "CONFIG_DEVTMPFS",
-    "CONFIG_DEVTMPFS_MOUNT",
     "CONFIG_OVERLAY_FS",
     "CONFIG_TMPFS",
     "CONFIG_TMPFS_POSIX_ACL",
@@ -52,10 +55,9 @@ MUST_BE_Y = [
     "CONFIG_CGROUP_CPUACCT",
     "CONFIG_MEMCG",
     "CONFIG_MEMCG_SWAP",
-    # Networking, Gateway, Macvlan & Docker
+    # Networking, NAT66, Macvlan, UFW & Fail2ban (GKI ABI-safe set)
     "CONFIG_VETH",
     "CONFIG_BRIDGE",
-    "CONFIG_BRIDGE_NETFILTER",
     "CONFIG_MACVLAN",
     "CONFIG_TUN",
     "CONFIG_IP_NF_IPTABLES",
@@ -68,6 +70,9 @@ MUST_BE_Y = [
     "CONFIG_IP6_NF_TARGET_REJECT",
     "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE",
     "CONFIG_NETFILTER_XT_MATCH_CONNTRACK",
+    "CONFIG_NETFILTER_XT_MATCH_RECENT",
+    "CONFIG_NETFILTER_XT_TARGET_LOG",
+    "CONFIG_IP_SET",
     # Sandboxing & Diagnostics
     "CONFIG_USER_NS",
     "CONFIG_BINFMT_MISC",
@@ -80,6 +85,11 @@ MUST_NOT_BE_Y_ALWAYS = [
     "CONFIG_TRIM_UNUSED_KSYMS",    # Trims MTK/OPlus vendor_dlkm exported symbols
     "CONFIG_LOCALVERSION_AUTO",    # Appends unpredictable git SHA suffix
     "CONFIG_KSU_SUSFS",            # Explicitly unsupported by Droidspaces
+    # Proven GKI 5.10 kABI / early-boot breakers on MT6983:
+    "CONFIG_BRIDGE_NETFILTER",     # Shifts enum skb_ext_id in include/linux/skbuff.h
+    "CONFIG_NF_TABLES",            # Inserts struct netns_nftables in include/net/net_namespace.h
+    "CONFIG_VLAN_8021Q",           # Inserts vlan_info in include/linux/netdevice.h
+    "CONFIG_DEVTMPFS_MOUNT",       # Mounts devtmpfs over /dev before Android first_stage_init
 ]
 
 KABI_SENSITIVE_PHASE1 = [
@@ -135,7 +145,7 @@ def main() -> int:
 
     for sym in MUST_NOT_BE_Y_ALWAYS:
         if cfg.get(sym) == "y":
-            errors.append(f"FORBIDDEN {sym}=y (violates ABI/CI/Droidspaces policy)")
+            errors.append(f"FORBIDDEN {sym}=y (violates GKI 5.10 kABI / Android init / CI policy)")
 
     if not args.allow_experimental_cgroup_limits:
         for sym in KABI_SENSITIVE_PHASE1:
@@ -171,7 +181,7 @@ def main() -> int:
 
     print(
         f"PASS: {args.config} verified ({len(MUST_BE_Y)} required flags =y, "
-        f"variant={args.variant}, kABI safe)."
+        f"variant={args.variant}, GKI 5.10 kABI policy clean)."
     )
     return 0
 
