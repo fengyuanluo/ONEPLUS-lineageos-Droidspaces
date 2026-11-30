@@ -175,7 +175,7 @@ Collects `lsmod`, `dmesg` CRC/CFI audit, SELinux status, and `droidspaces check`
 - [x] **Phase 1**: Repository architecture, pinned GKI 5.10 kABI patches, Kconfig safety gate, mandatory 416-module binary ELF CRC gate, 64-bit ARM64 AnyKernel3 packaging, and dual-variant GitHub Actions CI.
 - [x] **Phase 2**: Real-device validation on OnePlus Ace 2V (`PHP110`, RisingOS Revived 7.1 / `lineage_vitamin` Android 15) — SELinux Enforcing, 403 modules loaded, `droidspaces check` 10/10 MUST + 10/10 RECOMMENDED + 12/14 OPTIONAL, full Linux container (`systemd` + NAT + DNS + Docker) verified. *(Community confirmation welcome for UDFPS.)*
 - [ ] **Phase 3**: Mali-G710 `mali_nsfix.ko` + PanVK/Zink + Anland 6.x integration, `5.10.226` / `5.10.236` (Android 16/17) targets, and optional experimental `MAIN/EXT` cgroup-limit branch (gated by binary CRC check).
-- [ ] **Phase 4**: Publish permanent `v1.0.0` GitHub Release and submit community device support PR to `ravindu644/Droidspaces-OSS` (including fixing the existing `Turnip` mislabel on MT6983 rows).
+- [x] **Phase 4**: Published permanent [`v1.0.0`](https://github.com/fengyuanluo/ONEPLUS-lineageos-Droidspaces/releases/tag/v1.0.0) GitHub Release and submitted community device support PR to `ravindu644/Droidspaces-OSS` ([PR #410](https://github.com/ravindu644/Droidspaces-OSS/pull/410)).
 
 ---
 

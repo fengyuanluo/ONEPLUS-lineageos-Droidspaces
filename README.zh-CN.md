@@ -175,7 +175,7 @@ adb sideload AK3_OnePlus_Ace2V_los-22.2_Droidspaces_ksun_YYYYMMDD.zip
 - [x] **Phase 1**：仓库架构、固化 GKI 5.10 kABI 补丁、Kconfig 安全门禁、416 模块二进制 ELF CRC 全量校验、64 位 ARM64 AnyKernel3 打包与双变体 GitHub Actions CI。
 - [x] **Phase 2**：一加 Ace 2V（`PHP110`，RisingOS Revived 7.1 / `lineage_vitamin` Android 15）真机全链路验证——SELinux Enforcing、403 模块加载、`droidspaces check` MUST 10/10 + RECOMMENDED 10/10 + OPTIONAL 12/14、Linux 容器（`systemd` + NAT + DNS + Docker）全部通过。*（屏下指纹待其他设备社区确认。）*
 - [ ] **Phase 3**：Mali-G710 `mali_nsfix.ko` + PanVK/Zink + Anland 6.x 生态集成、`5.10.226` / `5.10.236`（Android 16/17）内核目标扩展、实验分支评估社区 `MAIN/EXT` Cgroup 限额补丁（经二进制 CRC 门禁验证）。
-- [ ] **Phase 4**：发布永久 `v1.0.0` GitHub Release 并向 `ravindu644/Droidspaces-OSS` 提交官方社区支持 PR（同步纠偏 MT6983 行 `Turnip` 误标）。
+- [x] **Phase 4**：已发布永久 [`v1.0.0`](https://github.com/fengyuanluo/ONEPLUS-lineageos-Droidspaces/releases/tag/v1.0.0) GitHub Release 并向 `ravindu644/Droidspaces-OSS` 提交官方社区支持 PR（[PR #410](https://github.com/ravindu644/Droidspaces-OSS/pull/410)）。
 
 ---
 
